@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>數學冒險研究所</title>
-<meta name="mathlab-service" content="standalone">
+<meta name="mathlab-service" content="mobile">
 <meta name="description" content="國小六年級數學練習、錯題圖解與模擬考。">
 <style>
 :root{
@@ -375,10 +375,11 @@ select{appearance:none;padding-inline-end:30px;background-image:linear-gradient(
 <body>
 <header><div class="shell top">
   <div class="brand"><span class="mark" aria-hidden="true">÷</span>數學冒險研究所</div>
-  <span class="build">手機離線版</span>
+  <span class="build" id="header-identity">Google 家庭版</span>
   <button type="button" class="btn menu-toggle" id="learning-menu-toggle" aria-expanded="false" aria-controls="learning-nav" hidden><span class="menu-icon" aria-hidden="true">☰</span>功能選單</button>
 </div></header>
 <main class="shell">
+<p class="small" id="mode-notice" hidden></p>
 <nav class="learning-nav" id="learning-nav" role="tablist" aria-label="學習功能" hidden>
   <button type="button" role="tab" id="tab-home" aria-controls="home" aria-selected="true">回首頁</button>
   <button type="button" role="tab" id="tab-practice" aria-controls="practice" aria-selected="false" tabindex="-1">練習</button>
@@ -402,20 +403,27 @@ select{appearance:none;padding-inline-end:30px;background-image:linear-gradient(
     <p class="small">先用手機瀏覽器加入主畫面，從圖示開啟後再準備離線。考試範圍和作答紀錄存在這台手機。</p>
     <button id="mobile-offline-prepare" type="button" class="btn">準備離線複習</button>
     <p id="mobile-offline-status" class="small" role="status"></p>
-  </section><section class="card" style="margin-top:12px" aria-labelledby="mobile-sync-title">
-    <h2 id="mobile-sync-title" class="section-heading">雲端同步</h2>
-    <form id="mobile-sync-form">
-      <label for="mobile-sync-link">媽媽使用的完整家庭網址</label>
-      <input id="mobile-sync-link" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required>
-      <div class="actions"><button class="btn" type="submit">連結家庭版</button></div>
-    </form>
-    <button class="btn" id="mobile-sync-now" type="button" hidden>立即同步</button>
-    <p id="mobile-sync-status" class="small" role="status"></p>
   </section><form class="card" id="family-link-form" hidden>
     <label for="family-link-input">完整家庭網址</label>
     <input id="family-link-input" type="password" required autocomplete="off" spellcheck="false" placeholder="貼上收到的家庭網址">
     <button type="submit" class="btn primary">開啟家庭版</button>
   </form>
+  <section class="card" style="margin-top:12px" aria-labelledby="identity-title">
+    <h2 id="identity-title" class="section-heading">使用身分與同步</h2>
+    <p id="identity-summary" class="small" role="status"></p>
+    <form id="family-role-form" hidden>
+      <label for="family-learner-code">弟弟的學習存取碼</label>
+      <input id="family-learner-code" type="password" autocomplete="off" required>
+      <button class="btn" type="submit">進入正式學習</button>
+    </form>
+    <div class="actions">
+      <button class="btn" id="identity-sign-in" type="button" hidden>管理員或其他帳號登入</button>
+      <button class="btn" id="identity-home" type="button" hidden>切回家庭入口</button>
+      <button class="btn" id="identity-sync" type="button" hidden>立即同步</button>
+      <button class="btn" id="identity-quarantine" type="button" hidden>下載此裝置舊紀錄</button>
+    </div>
+    <p id="identity-error" class="small" role="status"></p>
+  </section>
 </section>
 <section id="practice" role="tabpanel" aria-labelledby="tab-practice" hidden>
   <div class="practice-stage">
@@ -602,7 +610,8 @@ select{appearance:none;padding-inline-end:30px;background-image:linear-gradient(
   <section class="card"><h2 class="section-heading">作答總計</h2><dl class="progress" id="totals"></dl><p class="small" id="storage-detail" role="status"></p>
   <div class="backup-tools">
     <h3 class="section-heading">備份與移轉</h3><p class="small">備份包含已批改的練習和模擬考。可匯入另一個瀏覽器或網址。</p>
-    <button type="button" class="btn" id="progress-export" disabled>下載學習紀錄</button>
+    <button type="button" class="btn" id="progress-export" disabled>下載 JSON</button>
+    <button type="button" class="btn" id="progress-csv" disabled>下載 CSV</button>
     <label for="progress-import">匯入備份檔</label><input type="file" id="progress-import" accept="application/json,.json" disabled>
     <p class="small" id="progress-transfer-status" role="status"></p>
   </div></section></details>
@@ -710,6 +719,14 @@ select{appearance:none;padding-inline-end:30px;background-image:linear-gradient(
 
   <p id="account-message" class="account-message" role="status"></p>
   <div class="grid" id="account-teacher" hidden>
+    <section class="card account-form">
+      <h2 class="section-heading">管理員操作模式</h2>
+      <div class="actions"><button type="button" class="btn" id="teacher-sandbox">開啟沙盒測試</button><button type="button" class="btn" id="teacher-preview">開啟教學預覽</button></div>
+      <p class="small">切換查看對象只會更新成果報告。需要做題時，請進入沙盒或教學預覽。</p>
+      <button type="button" class="btn" id="issue-learner-code">發放弟弟的學習存取碼</button>
+      <output id="issued-learner-code"></output>
+      <p class="small">再次發放會停用上一個存取碼。</p>
+    </section>
     <form class="card account-form" id="create-account">
       <h2 class="section-heading">新增學生或家長</h2><div class="fields">
       <div><label for="new-account-name">帳號</label><input id="new-account-name" name="username" maxlength="32" required></div>
@@ -729,7 +746,15 @@ select{appearance:none;padding-inline-end:30px;background-image:linear-gradient(
   <section class="card account-form" id="account-dashboard" hidden>
     <h2 class="section-heading">學習摘要</h2>
     <div class="account-filter"><div><label for="dashboard-student">學生</label><select id="dashboard-student"></select></div><button type="button" class="btn" id="dashboard-refresh">更新摘要</button></div>
-    <p class="small" id="dashboard-total"></p><ul class="skill-items" id="dashboard-rows"></ul>
+    <p class="small" id="dashboard-total" role="status"></p><ul class="skill-items" id="dashboard-rows"></ul>
+    <div class="actions">
+      <button class="btn" type="button" id="dashboard-json">下載 JSON</button>
+      <button class="btn" type="button" id="dashboard-csv">下載 CSV</button>
+      <button class="btn" type="button" id="dashboard-quarantine" hidden>下載待確認舊紀錄</button>
+      <button class="btn" type="button" id="dashboard-clear-sandbox" hidden>清空沙盒</button>
+    </div>
+    <label for="dashboard-restore" id="dashboard-restore-label" hidden>還原目前世代的正式 JSON 備份</label>
+    <input type="file" id="dashboard-restore" accept="application/json,.json" hidden>
   </section>
 </section>
 </main>
@@ -1871,6 +1896,7 @@ let pendingScope=null;
 let scopeConflict=false;
 
 function cacheExamScope() {
+  if(learningMode==="preview")return;
   localStorage.setItem(dbName+".exam-scope",JSON.stringify({scope:examScope,pending:pendingScope,conflict:scopeConflict}));
 }
 
@@ -1881,11 +1907,15 @@ function loadExamScope() {
   try{
     const cached=JSON.parse(localStorage.getItem(dbName+".exam-scope"));
     if(cached){examScope=cached.scope;pendingScope=cached.pending;scopeConflict=Boolean(cached.conflict);}
+    else if(learningMode!=="read" && learningMode!=="preview"){
+      const legacy=JSON.parse(localStorage.getItem("math-lab-v02.exam-scope"));
+      if(Array.isArray(legacy?.scope?.topics)&&Array.isArray(legacy.scope.extras))examScope={...legacy.scope,revision:0};
+    }
   }catch{}
 }
 
 async function syncExamScope() {
-  if(!accountState.user?.family)return;
+  if(!accountState.user?.family || learningMode==="preview")return;
   const before=pendingScope;
   const response=await accountRequest("/api/exam-scope",before && !scopeConflict
     ? {...before,revision:examScope.revision,profileId:accountState.user.id} : undefined);
@@ -1949,6 +1979,7 @@ async function initializeStorage() {
 }
 
 async function saveAttempt(record) {
+  if (learningMode === "preview" || learningMode === "read") return false;
   if (state.database) {
     try { await transaction(record); return true; } catch {}
   }
@@ -2533,7 +2564,7 @@ function updateRecords() {
   const pending = errors.filter(([,r]) => r.latest.summary !== "正確").length;
   const totals = element("totals");
   totals.replaceChildren();
-  for (const [name, value] of [["已批改",records.length],["獨立答對",independent],["提示後答對",assisted],["待複習錯題",pending]]) {
+  for (const [name, value] of [["已批改",records.length],["獨立答對",independent],["提示後答對",assisted],["待複習錯題",pending],["經驗值",independent*10+assisted*5]]) {
     totals.append(build("dt", name), build("dd", String(value)));
   }
   element("storage-detail").textContent = accountState.user?.family ? "這裡包含已同步和本機尚待同步的作答。" :
@@ -2649,9 +2680,9 @@ async function submitAnswer(event) {
   const session = state.recommendation;
   const recommendation = session ? {id:session.id, position:session.position, total:session.items.length, lane:session.items[session.position].lane,mode:session.mode || null} : null;
   const hints = Math.max(state.hints, Number(state.usedVisual || element("study-visual").open));
-  const record = {id:uniqueId(), timestamp:Date.now(), question, hints, entries, results, summary, related:state.related, diagnostic:state.diagnostic, recommendation};
+  const record = {id:uniqueId(), timestamp:Date.now(), question, hints, entries, results, summary, related:state.related, diagnostic:state.diagnostic, recommendation,origin:attemptOrigin()};
   const saved = await saveAttempt(record);
-  state.records.unshift(record);
+  if (learningMode !== "preview") state.records.unshift(record);
   const fromSession = Boolean(record.diagnostic || record.recommendation || state.remediation);
   if (fromSession && state.entries === formFields) {
     state.sessionAnswered = true;
@@ -2923,6 +2954,7 @@ function latestExam() {
 }
 
 function initializeExam() {
+  if (learningMode === "preview") { renderExam(); return; }
   try {
     const draft = JSON.parse(localStorage.getItem(examDraftKey));
     const submitted = state.records.some((record) => record.exam?.id === draft?.id);
@@ -2940,6 +2972,10 @@ function initializeExam() {
 }
 
 function saveExamDraft() {
+  if (learningMode === "preview") {
+    element("exam-draft-status").textContent = "教學預覽不保存草稿。";
+    return;
+  }
   try {
     localStorage.setItem(examDraftKey, JSON.stringify(examState.draft));
     element("exam-draft-status").textContent = "已儲存草稿，可稍後接續。";
@@ -3040,6 +3076,7 @@ function showExamConfirmation() {
 }
 
 async function storeAttemptBatch(result) {
+  if (learningMode === "preview") return null;
   if (state.database) {
     try {
       await transaction(result);
@@ -3068,12 +3105,12 @@ async function submitExam() {
   element("exam-submit").disabled = true;
   element("exam-cancel-submit").disabled = true;
   const draft = examState.draft;
-  const result = {id:"exam-" + draft.id, type:"exam-result", attempts:examGrading(draft,Date.now())};
-  const saved = await storeAttemptBatch(result);
+  const result = {id:"exam-" + draft.id, type:"exam-result", attempts:examGrading(draft,Date.now()).map(record=>({...record,origin:attemptOrigin()}))};
+  const saved = learningMode === "preview" ? result : await storeAttemptBatch(result);
   const attempts = storedAttempts(saved || result);
   const known = new Set(attempts.map((record) => record.id));
-  state.records = [...attempts,...state.records.filter((record) => !known.has(record.id))];
-  if (saved) {
+  if (learningMode !== "preview") state.records = [...attempts,...state.records.filter((record) => !known.has(record.id))];
+  if (saved && learningMode !== "preview") {
     try {
       const stored = JSON.parse(localStorage.getItem(examDraftKey));
       if (stored?.id === draft.id) localStorage.removeItem(examDraftKey);
@@ -3134,18 +3171,20 @@ element("exam-submit").addEventListener("click", submitExam);
 
 function renderBackupControls() {
   element("progress-export").disabled = !state.records.length;
-  element("progress-import").disabled = !state.ready;
+  element("progress-csv").disabled = !state.records.length;
+  element("progress-import").disabled = !state.ready || learningMode!=="sandbox";
+  element("progress-import").hidden = learningMode!=="sandbox";
+  element("progress-import").labels[0].hidden=learningMode!=="sandbox";
 }
 
 function exportProgress() {
   if (!state.records.length) return;
-  const payload = JSON.stringify({kind:backupKind,version:1,records:state.records});
-  downloadJson(payload,"數學冒險研究所－學習紀錄.json");
-  element("progress-transfer-status").textContent = "已建立學習紀錄下載。備份可在另一個瀏覽器或網址匯入。";
+  exportLearningRecords(state.records,reportScope||attemptOrigin(),"json");
+  element("progress-transfer-status").textContent = "已建立學習紀錄下載。";
 }
 
-function downloadJson(payload,name) {
-  const url = URL.createObjectURL(new Blob([payload],{type:"application/json"}));
+function downloadJson(payload,name,type="application/json") {
+  const url = URL.createObjectURL(new Blob([payload],{type}));
   const link = build("a");
   link.href = url;
   link.download = name;
@@ -3160,13 +3199,20 @@ async function importProgress(event) {
   const [file] = input.files;
   if (!file) return;
   input.value = "";
-  if (input.disabled) return;
+  if (input.disabled || state.busy || restoringIdentity) return;
+  state.busy=true;
   input.disabled = true;
   const status = element("progress-transfer-status");
   status.textContent = "正在檢查備份。";
   try {
     if (file.size > backupLimit) throw Error("備份超過 5 MB。");
-    const imported = parseProgressBackup(JSON.parse(await file.text()));
+    const backup=JSON.parse(await file.text());
+    const scope=attemptOrigin();
+    if(learningMode!=="sandbox" || backup.version!==2 || !["sandbox","quarantine"].includes(backup.scope?.environment) ||
+      (backup.scope.environment==="quarantine"&&accountState.user?.role!=="teacher") ||
+      (backup.scope.environment==="sandbox"&&backup.scope.learnerId!==scope.learnerId)) throw Error("這份備份不屬於目前的沙盒。");
+    const originals=new Map(backup.records.map(record=>[record.id,record.originalOrigin||record.origin||backup.scope]));
+    const imported = parseProgressBackup({...backup,version:1}).map(record=>({...record,origin:scope,originalOrigin:originals.get(record.id)}));
     const known = new Set(state.records.map((record) => record.id));
     const additions = imported.filter((record) => !known.has(record.id));
     if (!additions.length) {
@@ -3184,11 +3230,13 @@ async function importProgress(event) {
   } catch (error) {
     status.textContent = error instanceof SyntaxError ? "檔案讀取失敗。請選擇有效的學習紀錄備份。" : error.message;
   } finally {
-    input.disabled = false;
+    state.busy=false;
+    renderBackupControls();
   }
 }
 
 element("progress-export").addEventListener("click",exportProgress);
+element("progress-csv").addEventListener("click",()=>exportLearningRecords(state.records,reportScope||attemptOrigin(),"csv"));
 element("progress-import").addEventListener("change",importProgress);
 
 const bankState = {items:[],selected:"",ready:false};
@@ -3424,6 +3472,7 @@ element("travel-length").addEventListener("change",() => {
 setInterval(renderTravelClock,1000);
 
 const googleRuntime = typeof google !== "undefined" && Boolean(google.script?.run);
+const mobileRuntime = document.querySelector('meta[name="mathlab-service"]')?.content === "mobile";
 const installableRuntime = location.protocol.startsWith("http") &&
   document.querySelector('meta[name="mathlab-service"]')?.content === "installable";
 const serviceMode = googleRuntime ? "hosted" : document.querySelector('meta[name="mathlab-service"]')?.content;
@@ -3675,10 +3724,19 @@ element("photo-more").addEventListener("click",addPhotoAnswer);
 element("photo-draft").addEventListener("submit",savePhotoDraft);
 element("photo-status").textContent=localPhotoOcr ? "辨識由這台 Windows 處理。" : "可對照考卷照片輸入一題，再送入題庫草稿。";
 
-const accountServer = googleRuntime || installableRuntime;
+const accountServer = googleRuntime || installableRuntime || mobileRuntime;
 let familyToken="";
+let familyReaderToken="";
+let mobileEndpoint="";
+let learningMode="sandbox";
+let activeScope=null;
+let restoringIdentity=false;
+let reportScope=null;
 let managingBank=false;
-const offlineProfileKey="mathlab.family.offline-profile.v1";
+const offlineProfileKey="mathlab.learning.identity.v2";
+const pairingKey="mathlab.learning.link.v2";
+const identityKey="mathlab.learning.session.v2";
+const protocolVersion=2;
 const roles = {teacher:"教學者",student:"學生",parent:"家長"};
 const accountState = {user:null,syncing:false,dirty:false,timer:null,known:new Set(),cursor:0,setup:false,lastSync:null,syncFailed:false};
 const permittedTabs = {
@@ -3691,14 +3749,30 @@ function connectionError(){
   return Object.assign(Error("暫時無法連線，請稍後再試。"),{connection:true});
 }
 
+function familyLinkParts(value){
+  const match=/^(https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec)#family=([a-f0-9]{64})$/.exec(value.trim());
+  if(!match)throw Error("請貼上完整的 Apps Script 家庭網址，包含最後的家庭代碼。");
+  return {endpoint:match[1],token:match[2]};
+}
+
+function sameScope(left,right){
+  return Boolean(left&&right&&["version","environment","familyId","learnerId","epoch"].every(key=>left[key]===right[key]));
+}
+
+function attemptOrigin(){
+  const scope=learningMode==="formal" ? activeScope : {version:protocolVersion,environment:learningMode,learnerId:accountState.user?.id||"local",epoch:"local"};
+  return {...scope,source:googleRuntime?"online":"offline"};
+}
+
 async function accountRequest(url,data){
-  if(installableRuntime){
+  if(mobileRuntime || installableRuntime){
     let response;
     try{
-      const result=await fetch("/api",{
-        method:"POST",headers:{"Content-Type":"application/json"},
+      if(mobileRuntime&&!mobileEndpoint)throw connectionError();
+      const result=await fetch(mobileRuntime?mobileEndpoint:"/api",{
+        method:"POST",headers:{"Content-Type":mobileRuntime?"text/plain;charset=UTF-8":"application/json"},
         body:JSON.stringify({route:url,data:data??null,token:familyToken}),
-        cache:"no-store",signal:AbortSignal.timeout(url==="/api/photo-ocr"?75000:10000)
+        cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",signal:AbortSignal.timeout(url==="/api/photo-ocr"?75000:15000)
       });
       if(!result.ok) throw connectionError();
       response=await result.json();
@@ -3718,8 +3792,9 @@ async function accountRequest(url,data){
 function savedOfflineProfile(){
   try{
     const profile=JSON.parse(localStorage.getItem(offlineProfileKey));
-    return /^[a-f0-9]{64}$/.test(profile?.token) && profile.user?.family &&
-      profile.user.role==="student" && typeof profile.user.id==="string" ? profile : null;
+    return /^[a-f0-9]{64}$/.test(profile?.token) && ["student","teacher","parent"].includes(profile.user?.role) &&
+      typeof profile.user.id==="string" && profile.endpoint===mobileEndpoint &&
+      (profile.user.role!=="student" || profile.scope?.version===protocolVersion) ? profile : null;
   }catch{return null;}
 }
 
@@ -3752,7 +3827,7 @@ async function prepareOffline(){
       new Promise((_,reject)=>{timeout=setTimeout(()=>reject(connectionError()),12000);})
     ]);
     await refreshSharedBank(true);
-    localStorage.setItem(offlineProfileKey,JSON.stringify({token:familyToken,user:session.account}));
+    localStorage.setItem(offlineProfileKey,JSON.stringify({token:familyToken,user:session.account,scope:session.scope,endpoint:mobileEndpoint}));
   }catch(error){
     failure="未能完成離線準備。 "+error.message;
   }finally{
@@ -3775,31 +3850,35 @@ window.addEventListener("online",()=>{
 });
 
 async function configureAccount(){
-  if(!accountServer)return;
-  try{
-    if(installableRuntime && !navigator.onLine) throw connectionError();
-    const session=await accountRequest("/api/session");
-    accountState.user=session.account;
-    accountState.setup=session.setup;
-    if(!managingBank && !session.account?.family && savedOfflineProfile()?.token===familyToken){
-      try{localStorage.removeItem(offlineProfileKey);}catch{}
+  accountState.user=null;
+  activeScope=null;
+  if(accountServer && (!mobileRuntime||mobileEndpoint) && (familyToken||managingBank)){
+    try{
+      if(!navigator.onLine)throw connectionError();
+      const session=await accountRequest("/api/session");
+      if(session.protocol!==protocolVersion)throw Error("線上家庭版需要更新，暫時只能使用本機沙盒。");
+      accountState.user=session.account;
+      accountState.setup=session.setup;
+      activeScope=session.scope;
+      if(session.account&&familyToken&&!googleRuntime){
+        try{localStorage.setItem(offlineProfileKey,JSON.stringify({token:familyToken,user:session.account,scope:session.scope,endpoint:mobileEndpoint}));}catch{}
+      }
+    }catch(error){
+      const saved=!googleRuntime && savedOfflineProfile();
+      if(error.connection && saved?.token===familyToken){accountState.user=saved.user;activeScope=saved.scope;}
+      else element("identity-error").textContent=error.message;
     }
-  }catch(error){
-    const saved=installableRuntime && !managingBank && savedOfflineProfile();
-    accountState.user=error.connection && saved?.token===familyToken ? saved.user : null;
-    element("account-message").textContent="連不上帳號服務。 " + error.message;
   }
   const user=accountState.user;
-  dbName="math-lab-v02";storageKey="math-lab.v02.attempt.";bankKey="math-lab.v04.question-bank";examDraftKey="math-lab.v02.exam-draft";
-  if(user){
-    dbName="math-lab-account-"+user.id;
-    storageKey="math-lab.account."+user.id+".attempt.";
-    bankKey="math-lab.account."+user.id+".bank";
-    examDraftKey="math-lab.account."+user.id+".exam-draft";
-  }
-  const allowed=user?.family
-    ? new Set(["home","practice","formula","exam","errors","history"])
-    : user ? permittedTabs[user.role] : managingBank ? new Set(["account"]) : new Set(["home","practice","formula","exam","errors","history","bank"]);
+  learningMode=user?.role==="student"&&activeScope?.version===protocolVersion ? "formal" : user ? "read" : "sandbox";
+  configureWorkspace();
+  bankKey=user ? "math-lab.account."+user.id+".bank" : "math-lab.v04.question-bank";
+  const allowed=new Set(["home"]);
+  if(learningMode!=="read")for(const tab of ["practice","formula","exam","errors","history"])allowed.add(tab);
+  if(user?.role==="parent"&&user.family)allowed.add("history");
+  if(user?.role==="teacher")allowed.add("bank");
+  if(accountServer)allowed.add("account");
+  if(!accountServer)allowed.add("bank");
   for(const tab of tabs)tab.hidden=!allowed.has(tab.getAttribute("aria-controls"));
   photoState.cloud=false;
   element("photo-consent-row").hidden=true;
@@ -3813,6 +3892,13 @@ async function configureAccount(){
       refreshPhotoControls();
     }).catch(()=>{});
   }
+}
+
+function configureWorkspace(){
+  const member=accountState.user?.id||"local";
+  dbName="math-lab-v2-"+learningMode+"-"+member+(learningMode==="formal"?"-"+activeScope.familyId+"-"+activeScope.epoch:"");
+  storageKey=dbName+".attempt.";
+  examDraftKey=dbName+".exam-draft";
 }
 
 function credentials(form){
@@ -3835,20 +3921,33 @@ function accountForm(id,run){
 }
 
 async function restartAccount(endpoint,payload){
-  if(accountState.syncing||state.busy)throw Error("請等目前的作答或同步完成後再切換帳號。");
+  if(accountState.syncing||state.busy||examState.busy||restoringIdentity)throw Error("請等目前的作答或同步完成後再切換帳號。");
+  restoringIdentity=true;
+  try{
+    clearTimeout(accountState.timer);
+    const response=await accountRequest(endpoint,payload);
+    familyToken=response.token||familyReaderToken;
+    rememberSession(familyToken);
+    await reloadLearning(Boolean(response.token));
+  }finally{restoringIdentity=false;queueAccountSync();}
+}
+
+function rememberSession(token){
+  try{(googleRuntime?sessionStorage:localStorage).setItem(identityKey,token);}catch{}
+}
+
+async function reloadLearning(forceAccount=false){
   clearTimeout(accountState.timer);
-  const response=await accountRequest(endpoint,payload);
-  familyToken=response.token||"";
-  try{sessionStorage.setItem("mathlab.family.session",familyToken);}catch{}
   state.ready=false;
   state.database?.close();state.database=null;state.storage="";state.records=[];
   examState.draft=null;examState.confirming=false;examState.resultMessage="";
-  bankState.items=[];bankState.selected="";
-  accountState.known.clear();accountState.cursor=0;accountState.dirty=false;
+  bankState.items=[];bankState.selected="";reportScope=null;
+  state.recommendation=null;state.remediation=null;state.diagnostic=null;state.displayedAttempt="";
+  accountState.known.clear();accountState.cursor=0;accountState.dirty=false;accountState.lastSync=null;accountState.syncFailed=false;
   for (const id of ["review-answers","review-lesson","review-model","review-actions"]) element(id).replaceChildren();
   element("review-question").textContent="";showErrorList();
   element("created-family-code").value="";element("created-family-code-box").hidden=true;
-  await openLearning(true);
+  await openLearning(forceAccount,true);
 }
 
 function fillAccountSelect(select,items,caption){
@@ -3891,7 +3990,10 @@ async function refreshDashboard(){
   const picker=element("dashboard-student");
   const current=picker.value;
   fillAccountSelect(picker,students,"尚無可查看的學生");
-  if(students.some(student=>String(student.id)===current))picker.value=current;
+  if(accountState.user?.role==="teacher"){
+    const sandbox=build("option","我的沙盒（此裝置）");sandbox.value="__sandbox";picker.append(sandbox);
+  }
+  if([...picker.options].some(option=>option.value===current))picker.value=current;
   await loadDashboard();
 }
 
@@ -3901,9 +4003,21 @@ async function loadDashboard(){
   const rows=element("dashboard-rows");
   rows.replaceChildren();
   if(!target){element("dashboard-total").textContent="目前沒有可查看的學習紀錄。";return;}
+  const sandbox=target==="__sandbox";
+  const manager=accountState.user?.role==="teacher";
+  for(const id of ["dashboard-quarantine","dashboard-restore","dashboard-restore-label"])element(id).hidden=!manager||sandbox;
+  element("dashboard-clear-sandbox").hidden=!manager||!sandbox;
+  if(sandbox){
+    const {records}=await dashboardData("/api/results",target);
+    if(picker.value!==target)return;
+    element("dashboard-total").textContent="這台裝置有 "+records.length+" 筆沙盒作答。";
+    for(const record of records.slice(0,10))rows.append(build("li",record.question.text+" · "+record.summary));
+    return;
+  }
   const report=await accountRequest("/api/summary?student="+encodeURIComponent(target));
   if(picker.value!==target)return;
-  element("dashboard-total").textContent="已收到 "+report.total+" 筆有效作答紀錄。";
+  const xp=report.rows.reduce((sum,row)=>sum+row.independent*10+row.helped*5,0);
+  element("dashboard-total").textContent="已收到 "+report.total+" 筆有效作答紀錄。經驗值 "+xp+"。";
   for(const data of report.rows){
     const li=build("li");
     li.append(build("strong",topics[data.topic].name),
@@ -3933,14 +4047,15 @@ async function refreshSharedBank(requireStorage=false){
 }
 
 function queueAccountSync(){
-  queueMobileSync();
-  if(accountState.user?.role!=="student"||!state.ready||!navigator.onLine)return;
+  renderIdentity();
+  if(learningMode!=="formal"||!state.ready||!navigator.onLine||restoringIdentity)return;
   if(accountState.syncing){accountState.dirty=true;return;}
   clearTimeout(accountState.timer);
   accountState.timer=setTimeout(syncLearning,600);
 }
 async function syncLearning(){
-  if(accountState.user?.role!=="student"||accountState.syncing||!navigator.onLine)return;
+  if(learningMode!=="formal"||!state.ready||accountState.syncing||!navigator.onLine||restoringIdentity)return;
+  const scope=activeScope;
   accountState.syncing=true;
   accountState.dirty=false;
   const status=element("account-sync-status");
@@ -3952,12 +4067,15 @@ async function syncLearning(){
     await syncExamScope().catch(()=>{});
     let more=true;
     while(more){
-      const page=await accountRequest("/api/progress?after="+accountState.cursor);
+      const page=await accountRequest("/api/progress-v2",{scope,after:accountState.cursor});
+      if(!sameScope(page.scope,scope))throw Error("學習資料已更新，請重新開啟 App。");
       const local=new Set(state.records.map(record=>record.id));
       const additions=page.records.filter(record=>!local.has(record.id));
       if(additions.length){
-        const verified=parseProgressBackup({kind:backupKind,version:1,records:additions});
-        await storeAttemptBatch({id:"sync-"+uniqueId(),type:"progress-import",attempts:verified});
+        const origins=new Map(additions.map(record=>[record.id,record.origin]));
+        const verified=parseProgressBackup({kind:backupKind,version:1,records:additions})
+          .map(record=>({...record,origin:origins.get(record.id)}));
+        if(!await storeAttemptBatch({id:"sync-"+uniqueId(),type:"progress-import",attempts:verified}))throw Error("無法儲存下載的作答。");
         const fresh=new Map(state.records.map(record=>[record.id,record]));
         for(const record of verified) if(!fresh.has(record.id))fresh.set(record.id,record);
         state.records=[...fresh.values()].sort((a,b)=>b.timestamp-a.timestamp);
@@ -3968,12 +4086,15 @@ async function syncLearning(){
       accountState.cursor=page.after;
       more=page.more;
     }
-    const waiting=state.records.filter(record=>!accountState.known.has(record.id));
+    const waiting=state.records.filter(record=>sameScope(record.origin,scope)&&!accountState.known.has(record.id));
     for(let offset=0;offset<waiting.length;offset+=40){
-      const result=await accountRequest("/api/progress",{profileId:accountState.user.id,records:waiting.slice(offset,offset+40)});
+      const records=waiting.slice(offset,offset+40);
+      const result=await accountRequest("/api/progress-v2",{scope,records});
+      if(!sameScope(result.scope,scope)||records.some(record=>!result.ids?.includes(record.id)))throw Error("家庭版尚未確認收到作答。");
       for(const id of result.ids)accountState.known.add(id);
     }
     accountState.lastSync=Date.now();
+    try{localStorage.setItem(dbName+".sync",JSON.stringify({at:accountState.lastSync,ids:[...accountState.known]}));}catch{}
     status.textContent="同步完成。此帳號目前有 "+state.records.length+" 筆學習紀錄。";
   }catch(error){
     accountState.syncFailed=true;
@@ -3983,6 +4104,7 @@ async function syncLearning(){
     accountState.syncing=false;
     element("account-sync-now").disabled=false;
     renderFamilySync();
+    renderIdentity();
     if(accountState.dirty)queueAccountSync();
   }
 }
@@ -3996,6 +4118,7 @@ async function renderAccount(){
   element("account-password").hidden=true;
   element("account-teacher").hidden=user?.role!=="teacher";
   element("account-dashboard").hidden=!user||user.role==="student";
+  element("dashboard-quarantine").hidden=user?.role!=="teacher";
   element("account-sync").hidden=user?.role!=="student";
   if(!user)return;
   element("account-identity").textContent=user.label+" · "+roles[user.role];
@@ -4050,12 +4173,13 @@ window.addEventListener("focus",()=>{
   queueAccountSync();
   if(accountState.user?.role==="student")refreshSharedBank().catch(()=>{});
 });
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)queueAccountSync();});
 setInterval(queueAccountSync,30000);
 
 const familyDate = new Intl.DateTimeFormat("zh-TW",{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"});
 
 function renderAnswerSync(){
-  if(!accountState.user?.family || !state.displayedAttempt) return;
+  if(learningMode!=="formal" || !state.displayedAttempt) return;
   const status=element("answer-sync-status");
   status.hidden=false;
   status.textContent=accountState.known.has(state.displayedAttempt) ? "這筆作答已同步，另一支手機更新後就看得到。" :
@@ -4063,13 +4187,14 @@ function renderAnswerSync(){
 }
 
 function renderFamilySync(){
-  if(!accountState.user?.family) return;
+  if(!accountState.user?.family || learningMode==="read") return;
   element("family-refresh").disabled=accountState.syncing || !navigator.onLine;
   const updated=accountState.lastSync ? "最後更新 " + familyDate.format(accountState.lastSync) : "";
   element("family-sync-status").textContent=!navigator.onLine ? "目前離線，作答會在連線後同步。" :
     accountState.syncFailed ? [updated,"暫時無法連線，請稍後更新。"].filter(Boolean).join(" · ") :
     updated || "正在讀取學習紀錄。";
   renderAnswerSync();
+  renderIdentity();
 }
 
 function scopeQuestionShapes(question) {
@@ -4228,7 +4353,7 @@ function renderExamOverview(pendingMistakes) {
     }
     list.append(section);
   }
-  element("scope-start").hidden=!hasScope || !rows.some(row=>row.shapeCount);
+  element("scope-start").hidden=learningMode==="read" || !hasScope || !rows.some(row=>row.shapeCount);
   const canPractice=!element("scope-start").hidden;
   element("family-scope-practice").hidden=!canPractice;
   element("family-review").classList.toggle("primary",!canPractice);
@@ -4444,8 +4569,12 @@ element("family-analysis").addEventListener("click",()=>{
   showTab("history");
   element("family-report-title").focus();
   queueAccountSync();
+  if(learningMode==="read"&&accountState.user?.family)refreshFamilyParent().catch(showIdentityError);
 });
-element("family-refresh").addEventListener("click",syncLearning);
+element("family-refresh").addEventListener("click",()=>{
+  if(learningMode==="read")refreshFamilyParent().catch(showIdentityError);
+  else syncLearning();
+});
 
 const coachKey = "mathlab.family.coach.v1";
 const reviewCoachKey = "mathlab.family.reviewCoach.v1";
@@ -4586,8 +4715,8 @@ window.addEventListener("scroll",scheduleCoachPosition,{passive:true});
 window.visualViewport?.addEventListener("resize",scheduleCoachPosition);
 window.visualViewport?.addEventListener("scroll",scheduleCoachPosition);
 
-async function openLearning(forceAccount=false){
-  if(accountServer && !forceAccount){
+async function openLearning(forceAccount=false,reload=false){
+  if(accountServer && !reload){
     const entry=googleRuntime ? await new Promise((resolve,reject)=>{
       const timeout=setTimeout(()=>reject(Error("無法讀取家庭網址，請重新整理。")),8000);
       google.script.url.getLocation(location=>{
@@ -4596,54 +4725,71 @@ async function openLearning(forceAccount=false){
       });
     }) : {hash:location.hash.slice(1),manage:new URLSearchParams(location.search).get("manage")==="1"};
     managingBank=entry.manage;
-    if(managingBank){
-      try{familyToken=sessionStorage.getItem("mathlab.family.session")||"";}catch{}
-    }else{
-      familyToken=/^family=([a-f0-9]{64})$/.exec(entry.hash)?.[1] ||
-        (!entry.hash && installableRuntime && savedOfflineProfile()?.token) || "";
-      if(!familyToken){
-        if(installableRuntime)element("family-link-form").hidden=false;
-        throw Error("請用收到的完整家庭網址開啟。");
-      }
+    familyReaderToken=/^family=([a-f0-9]{64})$/.exec(entry.hash)?.[1]||"";
+    if(mobileRuntime){
+      try{
+        const link=localStorage.getItem(pairingKey)||JSON.parse(localStorage.getItem("mathlab.mobile.cloud-sync.v1"))?.link;
+        if(link){const pairing=familyLinkParts(link);mobileEndpoint=pairing.endpoint;familyReaderToken=pairing.token;}
+      }catch{}
     }
+    try{familyToken=(googleRuntime?sessionStorage:localStorage).getItem(identityKey)||"";}catch{}
+    familyToken=familyToken||familyReaderToken;
   }
   await configureAccount();
   const user=accountState.user;
-  if(accountServer && !user?.family && !managingBank && !forceAccount){
-    if(installableRuntime)element("family-link-form").hidden=false;
-    throw Error("暫時無法開啟家庭學習紀錄，請確認網址或稍後重試。");
-  }
+  await loadWorkspace(forceAccount || managingBank);
+  if(user?.family&&user.role==="parent"&&navigator.onLine)refreshFamilyParent().catch(showIdentityError);
+}
+
+async function loadWorkspace(forceAccount=false){
+  const user=accountState.user;
   showQuestion(initial);
   if(!forceAccount) showTab("home");
-  await initializeStorage();
+  if(learningMode!=="preview")await initializeStorage();
   state.ready=true;
   loadExamScope();
   openBank();
+  try{
+    const previous=JSON.parse(localStorage.getItem(dbName+".sync"));
+    accountState.lastSync=Number(previous?.at)||null;
+    if(learningMode==="formal")accountState.known=new Set(previous?.ids||[]);
+  }catch{}
+  if(learningMode==="read"&&user?.family){
+    try{
+      const cached=JSON.parse(localStorage.getItem(dbName+".parent-report"));
+      if(cached?.scope?.learnerId===user.id && Array.isArray(cached.records)){
+        reportScope=cached.scope;state.records=cached.records;accountState.lastSync=cached.at;
+      }
+    }catch{}
+  }
   updateRecords();
   initializeExam();
   let prior="";try{prior=sessionStorage.getItem("math-lab-account-open");sessionStorage.removeItem("math-lab-account-open");}catch{}
-  if(forceAccount || managingBank || prior || user?.role==="parent" || user?.role==="teacher" || accountState.setup){
+  if(forceAccount || prior || user?.role==="parent"&&!user.family || user?.role==="teacher"&&learningMode==="read" || accountState.setup){
     showTab("account");
     await renderAccount();
   }
-  if(user?.family){
+  if(user?.family || learningMode==="formal"){
     clearTimeout(accountState.timer);
     element("family-refresh").hidden=false;
     renderFamilySync();
     if(navigator.onLine){
       queueAccountSync();
-      refreshSharedBank().catch(()=>{});
+      if(learningMode==="formal")refreshSharedBank().catch(()=>{});
     }
   } else {
     element("family-sync-status").textContent="試用紀錄保存在這台裝置。";
   }
   element("family-status").textContent="用紙筆作答，再回來填答案。";
-  element("family-review").disabled=false;
-  element("family-analysis").disabled=false;
+  element("family-review").hidden=learningMode==="read";
+  element("family-review").disabled=learningMode==="read";
+  element("family-analysis").disabled=learningMode==="read"&&!user?.family;
+  element("family-link-form").hidden=!mobileRuntime&&!installableRuntime || Boolean(familyReaderToken);
+  renderIdentity();
   learningNav.hidden=false;
   learningMenuToggle.hidden=false;
   renderTravelOffline();
-  if (document.body.dataset.panel==="home" && typeof coachDialog.showModal==="function") {
+  if (learningMode!=="read" && document.body.dataset.panel==="home" && typeof coachDialog.showModal==="function") {
     coachStart.hidden=false;
     let seen=false;
     try { seen=localStorage.getItem(coachKey)==="seen"; } catch {}
@@ -4653,6 +4799,11 @@ async function openLearning(forceAccount=false){
 element("family-link-form").addEventListener("submit",(event)=>{
   event.preventDefault();
   const input=element("family-link-input");
+  if(mobileRuntime){
+    try{const value=input.value.trim();familyLinkParts(value);localStorage.setItem(pairingKey,value);location.reload();}
+    catch(error){showIdentityError(error);}
+    return;
+  }
   const key=/#family=([a-f0-9]{64})$/.exec(input.value.trim())?.[1];
   if(!key){
     element("family-status").textContent="請貼上完整家庭網址，網址最後會帶有家庭代碼。";
@@ -4662,6 +4813,255 @@ element("family-link-form").addEventListener("submit",(event)=>{
   history.replaceState(null,"","/#family="+key);
   location.reload();
 });
+function showIdentityError(error){element("identity-error").textContent=error.message;}
+
+function renderIdentity(){
+  const user=accountState.user;
+  const role=user?.role==="teacher"?"管理員":user?.role==="student"?"學習者":user?.role==="parent"?"家長":"本機使用者";
+  const mode={formal:"正式學習",read:"查看學習成果",sandbox:"沙盒測試",preview:"教學預覽"}[learningMode];
+  const notice=learningMode==="sandbox"?"目前為沙盒測試模式，測試紀錄不會同步至正式家庭資料。":
+    learningMode==="preview"?"目前為教學預覽模式，本次操作不會儲存學習成果。":"";
+  element("mode-notice").textContent=notice;
+  element("mode-notice").hidden=!notice;
+  element("header-identity").textContent=role+" · "+mode;
+  const pending=learningMode==="formal"?state.records.filter(record=>sameScope(record.origin,activeScope)&&!accountState.known.has(record.id)).length:0;
+  const linked=user?.family?"已連結家庭":"家庭連結未啟用";
+  const last=accountState.lastSync ? "最後更新 "+familyDate.format(accountState.lastSync) : "尚未更新";
+  const linkStatus=navigator.onLine?"連線中":"離線，資料可能尚未更新";
+  const sync=learningMode!=="formal"?"":accountState.syncing?"同步中":accountState.syncFailed?"同步失敗，可重試":pending?pending+" 筆等待同步":"同步完成";
+  element("identity-summary").textContent=[role,mode,linked,linkStatus,last,sync].filter(Boolean).join(" · ");
+  element("family-role-form").hidden=!(user?.family && user.role==="parent");
+  element("identity-sign-in").hidden=!accountServer || Boolean(user&&!user.family);
+  element("identity-home").hidden=!(user&&user.role!=="parent"&&familyReaderToken);
+  element("identity-sync").hidden=learningMode!=="formal";
+  element("identity-sync").disabled=accountState.syncing||!navigator.onLine;
+  element("identity-quarantine").hidden=user?.role!=="teacher";
+  if(learningMode==="read"&&user?.family){
+    element("family-sync-status").textContent=[last,linkStatus].join(" · ");
+    element("family-refresh").disabled=!navigator.onLine;
+  }
+}
+
+async function activateIdentity(token){
+  if(restoringIdentity||accountState.syncing||state.busy||examState.busy)throw Error("請等目前操作完成後再切換身分。");
+  restoringIdentity=true;
+  const previous=familyToken;
+  familyToken=token;
+  try{
+    const session=await accountRequest("/api/session");
+    if(session.protocol!==protocolVersion || !(token===familyReaderToken?session.account?.role==="parent":session.account?.family&&session.account.role==="student"))
+      throw Error("學習存取碼無效，請向管理員確認。");
+    rememberSession(token);
+    await reloadLearning();
+  }catch(error){familyToken=previous;throw error;}
+  finally{restoringIdentity=false;queueAccountSync();}
+}
+
+element("family-role-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const input=element("family-learner-code");
+  try{
+    element("identity-error").textContent="";
+    if(!/^[a-f0-9]{64}$/.test(input.value.trim()))throw Error("請輸入管理員發放的完整存取碼。");
+    await activateIdentity(input.value.trim());
+    input.value="";
+  }catch(error){showIdentityError(error);}
+});
+element("identity-sync").addEventListener("click",syncLearning);
+element("identity-home").addEventListener("click",()=>activateIdentity(familyReaderToken).catch(showIdentityError));
+element("identity-sign-in").addEventListener("click",()=>{
+  showTab("account");
+  element("account-login").hidden=false;
+  element("account-active").hidden=true;
+  element("account-dashboard").hidden=true;
+});
+element("issue-learner-code").addEventListener("click",async event=>{
+  const button=event.currentTarget;
+  button.disabled=true;
+  try{
+    if(element("issued-learner-code").textContent)return;
+    const {code}=await accountRequest("/api/family-learner",{});
+    element("issued-learner-code").textContent=code;
+  }catch(error){element("account-message").textContent=error.message;}
+  finally{button.disabled=false;}
+});
+
+async function switchTeacherMode(mode){
+  if(accountState.user?.role!=="teacher"||restoringIdentity||state.busy||examState.busy)return;
+  restoringIdentity=true;
+  try{
+    clearTimeout(accountState.timer);
+    state.ready=false;
+    state.database?.close();state.database=null;state.records=[];state.storage="";
+    state.recommendation=null;state.remediation=null;state.diagnostic=null;state.displayedAttempt="";
+    examState.draft=null;examState.confirming=false;examState.resultMessage="";
+    learningMode=mode;
+    reportScope=null;
+    configureWorkspace();
+    for(const id of ["practice","formula","exam","errors","history"])element("tab-"+id).hidden=false;
+    await loadWorkspace();
+    showTab("practice");
+  }finally{restoringIdentity=false;}
+}
+element("teacher-sandbox").addEventListener("click",()=>switchTeacherMode("sandbox"));
+element("teacher-preview").addEventListener("click",()=>switchTeacherMode("preview"));
+
+async function fetchLearningRecords(route,learnerId){
+  const records=[];
+  let page, scope, after=0;
+  do{
+    page=await accountRequest(route,{learnerId,after});
+    if(scope&&!sameScope(scope,page.scope))throw Error("學習資料已更新，請重新讀取。");
+    scope=page.scope;
+    records.push(...page.records);
+    after=page.after;
+  }while(page.more);
+  return {records,scope};
+}
+
+let updatingParent=false;
+async function refreshFamilyParent(){
+  const user=accountState.user;
+  if(!state.ready||user?.role!=="parent"||!user.family||!navigator.onLine||updatingParent)return;
+  updatingParent=true;
+  const token=familyToken;
+  try{
+    const {records,scope}=await fetchLearningRecords("/api/results",user.id);
+    if(token!==familyToken||accountState.user!==user)return;
+    reportScope=scope;
+    state.records=records.sort((a,b)=>b.timestamp-a.timestamp);
+    accountState.lastSync=Date.now();
+    try{localStorage.setItem(dbName+".parent-report",JSON.stringify({scope,records,at:accountState.lastSync}));}catch{}
+    await syncExamScope().catch(()=>{});
+    updateRecords();
+  }catch(error){element("family-sync-status").textContent="更新失敗。"+error.message;}
+  finally{updatingParent=false;}
+}
+
+function exportLearningRecords(records,scope,format){
+  const base="數學冒險研究所－"+({formal:"正式學習",sandbox:"沙盒測試",quarantine:"待確認紀錄"}[scope.environment]||"學習成果");
+  if(format==="json"){
+    downloadJson(JSON.stringify({kind:backupKind,version:protocolVersion,scope,records}),base+".json");
+    return;
+  }
+  const csv=value=>{
+    let text=String(value??"");
+    if(/^[\s]*[=+\-@\t\r]/u.test(text))text="'"+text;
+    return '"'+text.replaceAll('"','""')+'"';
+  };
+  const rows=[["識別碼","學習者","資料環境","世代","來源","作答時間","考點","題目","結果"],...records.map(record=>[
+    record.id,scope.learnerId,scope.environment,record.origin?.epoch||scope.epoch,record.origin?.source,
+    new Date(record.timestamp).toISOString(),questionTopic(record.question),record.question.text,record.summary])];
+  downloadJson("\ufeff"+rows.map(row=>row.map(csv).join(",")).join("\r\n"),base+".csv","text/csv;charset=utf-8");
+}
+
+for(const [id,format,route] of [["dashboard-json","json","/api/results"],["dashboard-csv","csv","/api/results"],["dashboard-quarantine","json","/api/quarantine"]]){
+  element(id).addEventListener("click",async()=>{
+    const learnerId=element("dashboard-student").value;
+    try{
+      if(!learnerId)throw Error("請先選擇學習者。");
+      const {records,scope}=await dashboardData(route,learnerId);
+      exportLearningRecords(records,scope,format);
+    }catch(error){element("account-message").textContent=error.message;}
+  });
+}
+
+function readLearningDatabase(name,clear=false){
+  if(!window.indexedDB)return Promise.resolve([]);
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open(name);
+    let missing=false;
+    request.onupgradeneeded=()=>{missing=true;request.transaction.abort();};
+    request.onerror=()=>missing?resolve([]):reject(request.error);
+    request.onsuccess=()=>{
+      const database=request.result;
+      if(!database.objectStoreNames.contains("attempts")){database.close();resolve([]);return;}
+      const transaction=database.transaction("attempts",clear?"readwrite":"readonly");
+      const store=transaction.objectStore("attempts");
+      const operation=clear?store.clear():store.getAll();
+      transaction.oncomplete=()=>{database.close();resolve(operation.result||[]);};
+      transaction.onabort=()=>{database.close();reject(transaction.error||operation.error);};
+    };
+  });
+}
+
+async function dashboardData(route,learnerId){
+  if(learnerId!=="__sandbox")return fetchLearningRecords(route,learnerId);
+  const member=accountState.user?.id;
+  if(accountState.user?.role!=="teacher")throw Error("請先登入管理員帳號。");
+  const name="math-lab-v2-sandbox-"+member;
+  const records=new Map();
+  for(const record of (await readLearningDatabase(name)).flatMap(storedAttempts))records.set(record.id,record);
+  for(let index=0;index<localStorage.length;index++){
+    const key=localStorage.key(index);
+    if(!key?.startsWith(name+".attempt."))continue;
+    try{for(const record of storedAttempts(JSON.parse(localStorage.getItem(key))))records.set(record.id,record);}catch{}
+  }
+  return {records:[...records.values()].sort((a,b)=>b.timestamp-a.timestamp),scope:{version:2,environment:"sandbox",learnerId:member,epoch:"local"}};
+}
+
+element("dashboard-clear-sandbox").addEventListener("click",async()=>{
+  if(accountState.user?.role!=="teacher"||state.busy||examState.busy||restoringIdentity)return;
+  if(!confirm("清空這台裝置的沙盒作答和草稿？需要保留時，請先下載沙盒 JSON。"))return;
+  restoringIdentity=true;
+  try{
+    const name="math-lab-v2-sandbox-"+accountState.user.id;
+    await readLearningDatabase(name,true);
+    for(const key of Object.keys(localStorage))if(key.startsWith(name+".attempt.")||key===name+".exam-draft")localStorage.removeItem(key);
+    if(learningMode==="sandbox"){state.records=[];examState.draft=null;updateRecords();renderExam();}
+    await loadDashboard();
+  }catch(error){element("account-message").textContent=error.message;}
+  finally{restoringIdentity=false;}
+});
+
+element("dashboard-restore").addEventListener("change",async event=>{
+  const input=event.currentTarget;
+  const file=input.files[0];input.value="";
+  if(!file||accountState.user?.role!=="teacher"||restoringIdentity)return;
+  const target=element("dashboard-student").value;
+  restoringIdentity=true;
+  try{
+    if(file.size>backupLimit)throw Error("備份超過 5 MB。");
+    const backup=JSON.parse(await file.text());
+    if(backup.version!==2||backup.scope?.environment!=="formal"||backup.scope.learnerId!==target||
+      !Array.isArray(backup.records)||backup.records.some(record=>!sameScope(record.origin,backup.scope)))
+      throw Error("請選擇目前學習者的正式備份。沙盒及舊紀錄不能匯入正式環境。");
+    const origins=new Map(backup.records.map(record=>[record.id,record.origin]));
+    const records=parseProgressBackup({...backup,version:1});
+    for(let offset=0;offset<records.length;offset+=40){
+      const batch=records.slice(offset,offset+40).map(record=>({...record,origin:origins.get(record.id)}));
+      await accountRequest("/api/restore-learning",{scope:backup.scope,records:batch});
+    }
+    element("account-message").textContent="已還原可用紀錄，重複作答會保留原筆。";
+    await loadDashboard();
+  }catch(error){element("account-message").textContent=error.message;}
+  finally{restoringIdentity=false;}
+});
+
+async function legacyLearningRecords(){
+  const ids=new Map();
+  const databases=await window.indexedDB?.databases?.()||[{name:"math-lab-v02"},
+    ...[...element("dashboard-student").options].map(option=>({name:"math-lab-account-"+option.value}))];
+  const activeDatabase=dbName;
+  const isolated=name=>name==="math-lab-v02"||name.startsWith("math-lab-account-")||name.startsWith("math-lab-v2-formal-")&&name!==activeDatabase;
+  for(const {name} of databases.filter(item=>item.name&&isolated(item.name))){
+    const records=await readLearningDatabase(name);
+    for(const record of records.flatMap(storedAttempts))ids.set(record.id,{...record,originalOrigin:record.origin||{source:name}});
+  }
+  for(let index=0;index<localStorage.length;index++){
+    const key=localStorage.key(index);
+    if(!key||!(key.startsWith("math-lab.v02.attempt.")||/^math-lab\.account\..+\.attempt\./.test(key)))continue;
+    try{for(const record of storedAttempts(JSON.parse(localStorage.getItem(key))))if(!ids.has(record.id))ids.set(record.id,{...record,originalOrigin:record.origin||{source:key}});}catch{}
+  }
+  return [...ids.values()];
+}
+element("identity-quarantine").addEventListener("click",async()=>{
+  if(accountState.user?.role!=="teacher")return;
+  try{exportLearningRecords(await legacyLearningRecords(),{version:2,environment:"quarantine",learnerId:"local"},"json");}
+  catch(error){showIdentityError(error);}
+});
+window.addEventListener("online",()=>{renderIdentity();refreshFamilyParent().catch(showIdentityError);});
+window.addEventListener("offline",renderIdentity);
 openLearning().catch((error)=>{element("family-status").textContent=error.message;});
 </script>
 <script>
@@ -4721,141 +5121,18 @@ offlineButton.addEventListener("click",async()=>{
     offlineButton.disabled=false;
   }finally{clearTimeout(timer);}
 });
-serviceWorker?.addEventListener("controllerchange",()=>{if(serviceWorker.controller)offlineReady();});
-window.addEventListener("offline",()=>{if(serviceWorker?.controller)offlineReady();});
-window.addEventListener("online",()=>{if(serviceWorker?.controller)offlineReady();});
-
-const mobileSyncKey = "mathlab.mobile.cloud-sync.v1";
-const mobileSyncForm = element("mobile-sync-form");
-const mobileSyncInput = element("mobile-sync-link");
-const mobileSyncButton = element("mobile-sync-now");
-let mobileSyncBinding;
-let mobileSyncReceipts = new Set();
-let mobileSyncTimer;
-let mobileSyncBusy = false;
-let mobileSyncError = "";
-
-function mobileFamilyLink(value) {
-  const match = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec#family=([a-f0-9]{64})$/.exec(value);
-  if (!match) throw Error("請貼上媽媽使用的完整家庭網址，包含網址最後的家庭代碼。");
-  return {link:match[0],endpoint:match[0].split("#")[0],token:match[1]};
-}
-
-try {
-  const saved = JSON.parse(localStorage.getItem(mobileSyncKey));
-  if (saved && typeof saved.profileId === "string") {
-    mobileSyncBinding = {...mobileFamilyLink(saved.link),profileId:saved.profileId};
-    mobileSyncReceipts = new Set(Array.isArray(saved.acknowledged) ? saved.acknowledged : []);
-  }
-} catch {}
-
-async function mobileFamilyRequest(binding,route,data=null) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(),15000);
-  try {
-    const response = await fetch(binding.endpoint,{
-      method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},
-      body:JSON.stringify({route,data,token:binding.token}),credentials:"omit",
-      cache:"no-store",referrerPolicy:"no-referrer",signal:controller.signal
-    });
-    if (!response.ok) throw Error();
-    return await response.json();
-  } catch {
-    throw Error("暫時連不上家庭版。作答保留在這台裝置。");
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-function saveMobileSyncReceipts(binding,receipts) {
-  localStorage.setItem(mobileSyncKey,JSON.stringify({link:binding.link,profileId:binding.profileId,acknowledged:[...receipts]}));
-}
-
-function renderMobileSync() {
-  mobileSyncForm.hidden = Boolean(mobileSyncBinding);
-  mobileSyncButton.hidden = !mobileSyncBinding;
-  mobileSyncButton.disabled = mobileSyncBusy || !navigator.onLine || !state.ready;
-  const pending = state.records.filter(record => !mobileSyncReceipts.has(record.id)).length;
-  const status = mobileSyncError || (!mobileSyncBinding ? "連結後，這台裝置已批改的作答會同步到家庭版。" :
-    mobileSyncBusy ? "正在同步作答…" : !navigator.onLine ? `目前離線。${pending} 筆作答等待同步。` :
-    pending ? `${pending} 筆作答等待同步。` : "作答已同步。媽媽可以在家庭版的學習分析查看。");
-  element("mobile-sync-status").textContent = status;
-  element("family-sync-status").textContent = status;
-  if (mobileSyncBinding && state.displayedAttempt) {
-    const answerStatus = element("answer-sync-status");
-    answerStatus.hidden = false;
-    answerStatus.textContent = mobileSyncReceipts.has(state.displayedAttempt) ? "這筆作答已同步。" : "這筆作答等待同步。";
-  }
-}
-
-function queueMobileSync() {
-  renderMobileSync();
-  if (!mobileSyncBinding || !state.ready || mobileSyncBusy || !navigator.onLine ||
-      state.records.every(record => mobileSyncReceipts.has(record.id))) return;
-  clearTimeout(mobileSyncTimer);
-  mobileSyncTimer = setTimeout(syncMobileLearning,600);
-}
-
-async function syncMobileLearning() {
-  if (!mobileSyncBinding || !state.ready || mobileSyncBusy || !navigator.onLine) return;
-  clearTimeout(mobileSyncTimer);
-  mobileSyncBusy = true;
-  mobileSyncError = "";
-  renderMobileSync();
-  try {
-    const waiting = state.records.filter(record => !mobileSyncReceipts.has(record.id));
-    for (let offset = 0; offset < waiting.length; offset += 40) {
-      const records = waiting.slice(offset,offset+40);
-      const result = await mobileFamilyRequest(mobileSyncBinding,"/api/progress",{profileId:mobileSyncBinding.profileId,records});
-      if (!result.ok) throw Error(result.error || "家庭版暫時無法接收作答。");
-      if (!Array.isArray(result.ids) || records.some(record => !result.ids.includes(record.id))) {
-        throw Error("家庭版尚未確認收到作答，稍後會重試。");
-      }
-      records.forEach(record => mobileSyncReceipts.add(record.id));
-      saveMobileSyncReceipts(mobileSyncBinding,mobileSyncReceipts);
-    }
-  } catch (error) {
-    mobileSyncError = "尚未完成同步。" + error.message;
-  } finally {
-    mobileSyncBusy = false;
-    renderMobileSync();
-    if (!mobileSyncError) queueMobileSync();
-  }
-}
-
-mobileSyncForm.addEventListener("submit",async event => {
-  event.preventDefault();
-  if (mobileSyncBusy || mobileSyncBinding) return;
-  const submit = event.currentTarget.querySelector("button");
-  submit.disabled = true;
-  mobileSyncBusy = true;
-  mobileSyncError = "";
-  renderMobileSync();
-  try {
-    if (!navigator.onLine) throw Error("請先連上 Wi‑Fi，再連結家庭版。");
-    const binding = mobileFamilyLink(mobileSyncInput.value.trim());
-    const session = await mobileFamilyRequest(binding,"/api/session");
-    if (!session.ok || !session.account?.family || session.account.role !== "student" || typeof session.account.id !== "string") {
-      throw Error("無法確認家庭網址，請確認貼的是媽媽使用的完整網址。");
-    }
-    binding.profileId = session.account.id;
-    saveMobileSyncReceipts(binding,mobileSyncReceipts);
-    mobileSyncBinding = binding;
-    mobileSyncInput.value = "";
-  } catch (error) {
-    mobileSyncError = error.message;
-  } finally {
-    submit.disabled = false;
-    mobileSyncBusy = false;
-    queueMobileSync();
-  }
+let hadOfflineController=Boolean(serviceWorker?.controller);
+serviceWorker?.addEventListener("controllerchange",()=>{
+  if(!serviceWorker.controller)return;
+  if(hadOfflineController)offlineStatus.textContent="離線檔案已更新。下次開啟會使用新版。";
+  else offlineReady();
+  hadOfflineController=true;
 });
-mobileSyncButton.addEventListener("click",syncMobileLearning);
-window.addEventListener("online",queueMobileSync);
-window.addEventListener("offline",renderMobileSync);
-window.addEventListener("focus",queueMobileSync);
-document.addEventListener("visibilitychange",() => { if (!document.hidden) queueMobileSync(); });
-setInterval(() => { if (!document.hidden) queueMobileSync(); },30000);
-queueMobileSync();
+function checkOfflineUpdate(){
+  if(navigator.onLine)serviceWorker?.getRegistration().then(registration=>registration?.update()).catch(()=>{});
+}
+checkOfflineUpdate();
+window.addEventListener("offline",()=>{if(serviceWorker?.controller)offlineReady();});
+window.addEventListener("online",()=>{if(serviceWorker?.controller)offlineReady();checkOfflineUpdate();});
 </script></body>
 </html>
