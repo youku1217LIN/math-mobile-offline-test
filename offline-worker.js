@@ -1,5 +1,5 @@
 
-const release="math-lab-offline-36f05743a3cc47ef";
+const release="math-lab-offline-7502935e7e4b2f97";
 const home=new URL("./",self.registration.scope);
 const resources=["./","./manifest.webmanifest","./icon-192.png","./icon-512.png"]
   .map(asset=>new URL(asset,home).href);

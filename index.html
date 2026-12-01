@@ -66,6 +66,7 @@ form{margin-top:20px}
 .field{min-width:0}
 .field label{display:block;font-size:var(--text-small);font-weight:750;margin-bottom:5px}
 .input-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.input-row>select:nth-child(2){min-width:6em}
 .field input,.field select{width:100%;min-width:0}
 :is(input:not([type="file"]),select,textarea){min-height:var(--control-height);border:1px solid var(--control-line);border-radius:var(--control-radius);padding:7px 9px;color:var(--ink);background:var(--paper);font-size:var(--text)}
 .field input[aria-invalid="true"],.field select[aria-invalid="true"]{border-color:var(--coral)}
@@ -211,7 +212,8 @@ input[type="file"]::file-selector-button{min-height:var(--control-height);border
 #practice .practice-cue{margin:0 0 8px}
 #practice .topline{margin-bottom:4px}
 .practice-help{display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px;margin:8px 0}
-.practice-help .study-visual{margin:0}
+#practice .practice-help .study-visual{margin:0}
+.practice-help :is(summary,#hint){box-sizing:border-box;min-height:var(--control-height);align-items:center;white-space:nowrap}
 .practice-help :is(.study-visual[open],.practice-hints:has(#hint[aria-expanded="true"])){flex-basis:100%}
 .practice-hints .hint-list{margin-top:7px}
 #practice-actions{display:grid;grid-template-columns:minmax(0,1fr);margin-top:10px}
@@ -362,7 +364,6 @@ select{appearance:none;padding-inline-end:30px;background-image:linear-gradient(
   #practice .travel-clock{font-size:var(--text-small);white-space:nowrap}
   #practice .topline{margin-bottom:5px}
   #practice #question-note{margin-top:3px;font-size:var(--text-small)}
-  #practice .study-visual{margin-top:5px}
   #answer-form{margin-top:8px}
   #answer-form .fields{gap:8px}
   #answer-form .field label{margin-bottom:2px}
@@ -860,6 +861,67 @@ function isPrime(number) {
 
 const variedTopics = new Set(["gcd","lcm","ratio"]);
 
+const combinedScenarios = [
+  {lead:"體育組有",items:["紅球","藍球"],people:["甲組","乙組"],unit:"顆",target:0,recipient:0,pack:"袋"},
+  {lead:"體育老師拿出",items:["紅球","藍球"],people:["甲組","乙組"],unit:"顆",target:1,recipient:1,pack:"袋"},
+  {lead:"美術社準備了",items:["星星貼紙","圓形貼紙"],people:["小晴","小宇"],unit:"張",target:0,recipient:1,pack:"包"},
+  {lead:"班上收到",items:["紅色書籤","藍色書籤"],people:["第一隊","第二隊"],unit:"張",target:1,recipient:0,pack:"袋"},
+  {lead:"園遊會準備了",items:["蘋果糖","葡萄糖"],people:["小安","小樂"],unit:"顆",target:1,recipient:1,pack:"包"}
+];
+
+function combinedData(seed,scenario) {
+  const a=2+seed%5, b=a+1, groups=2+Math.floor(seed/5)%6;
+  const amounts=[2*(a+b),2*(a+b)];
+  amounts[1-scenario.target]++;
+  return {...scenario,a,b,groups,totals:amounts.map(value=>value*groups)};
+}
+
+function combinedInputs(question) {
+  const id=question.id.match(/^combined-v2-(\d{1,3})-([0-4])$/u);
+  const data=id ? combinedData(Number(id[1]),combinedScenarios[Number(id[2])]) : null;
+  const [left,right,a,b]=data ? [] : question.text.match(/\d+/gu).map(Number);
+  const resolved=data || {items:["紅球","藍球"],people:["甲","乙"],unit:"顆",target:0,recipient:0,
+    a,b,groups:question.fields[0].value,totals:[left,right]};
+  const {items,people,target,recipient,totals,groups}=resolved;
+  const ratio=[resolved.a,resolved.b];
+  const parts=ratio[0]+ratio[1];
+  const perGroup=totals[target]/groups;
+  const each=perGroup/parts;
+  return {...resolved,item:items[target],person:people[recipient],parts,perGroup,each,ratio,
+    share:each*ratio[recipient]};
+}
+
+function makeCombinedQuestion(seed, variant=seed%combinedScenarios.length) {
+  const scenario=combinedScenarios[variant];
+  const {lead,items,people,unit,target,recipient,pack}=scenario;
+  const {a,b,groups,totals}=combinedData(seed,scenario);
+  const [left,right]=totals;
+  const item=items[target], person=people[recipient];
+  const distribution=[
+    "每"+pack+"裝的內容都一樣，兩種物品都要用完。最多能裝幾"+pack+"？",
+    "老師想裝成盡量多"+pack+"。每"+pack+"的內容要相同，物品也不能有剩。最多能裝幾"+pack+"？",
+    "大家要做內容相同的材料"+pack+"，並把兩種貼紙都用完。材料"+pack+"最多有幾"+pack+"？"
+  ][variant%3];
+  const shareQuestion=[
+    "把每"+pack+"的"+item+"按 "+a+"："+b+" 分給"+people.join("、")+"。"+person+"在一"+pack+"裡分到幾"+unit+item+"？",
+    "再看其中一"+pack+"。"+people.join("和")+"分這"+pack+"的"+item+"，他們分到的數量比是 "+a+"："+b+"。"+person+"分到幾"+unit+"？"
+  ][variant%2];
+  const text=lead+" "+left+" "+unit+items[0]+"和 "+right+" "+unit+items[1]+"。\n"+
+    distribution+"\n"+shareQuestion;
+  const question={id:"combined-v2-"+seed+"-"+variant,kind:"combined",topic:"combined",type:topics.combined.name,text};
+  question.fields=[amount("最多能分成",groups,pack,["盒","組"]),
+    amount("每"+pack+person+"分到",2*[a,b][recipient],unit,["組","盒"])];
+  const {perGroup,parts,share}=combinedInputs(question);
+  question.note="分別填"+pack+"數，以及"+person+"在一"+pack+"裡分到的"+item+"數量。";
+  question.hints=[
+    "先找最多能分成幾"+pack+"，再看一"+pack+"裡"+person+"分到多少"+item+"。",
+    "兩種物品都要剛好分完，所以用最大公因數找"+pack+"數。",
+    "先找 "+left+" 和 "+right+" 的最大公因數，再把"+item+"總數除以"+pack+"數。",
+    "最多 "+groups+" "+pack+"。每"+pack+"有 "+perGroup+" "+unit+item+"。分成 "+parts+" 份後，每份 2 "+unit+"，"+person+"分到 "+share+" "+unit+"。"
+  ];
+  return question;
+}
+
 function makeTopicQuestion(kind, seed, historical = false, alternate = false) {
   const a = 2 + seed % 5;
   const b = a + 1;
@@ -935,6 +997,7 @@ function makeTopicQuestion(kind, seed, historical = false, alternate = false) {
         [{label:"最簡整數比", value:a, denominator:b, format:"ratio"}],
         ["找一個能同時整除前項和後項的數。","前項和後項都除以最大公因數，就得到最簡整數比。",left + " 和 " + right + " 的最大公因數是 " + divisor + "。","兩項都除以 " + divisor + "，得到 " + a + "：" + b + "。"]);
     case "combined": {
+      if(!historical)return makeCombinedQuestion(seed);
       const perGroup = (a + b) * 2;
       const red = perGroup * scale;
       const blue = (perGroup+1) * scale;
@@ -950,8 +1013,11 @@ function topicQuestion(key, previous, sameKind = false) {
   if (key === "allocation") return newQuestion(previous, sameKind ? {total:"part",part:"difference",difference:"total",fraction:"total"}[previous.kind] : undefined);
   const alternate = variedTopics.has(key) && (previous?.kind === key ? !previous.alternate : Math.random()<.5);
   const seed = Math.floor(Math.random() * 210);
+  const previousVariant=key==="combined" ? previous?.id.match(/^combined-v2-\d+-([0-4])$/u) : null;
   for (let index = 0; index < 30; index++) {
-    const question = makeTopicQuestion(key, seed + index, false, alternate);
+    const question = key==="combined" && previousVariant
+      ? makeCombinedQuestion(seed+index,(Number(previousVariant[1])+1)%combinedScenarios.length)
+      : makeTopicQuestion(key, seed + index, false, alternate);
     if (question.id !== previous?.id) return question;
   }
 }
@@ -1347,7 +1413,7 @@ function calculationRows(original) {
   if (original.activity === "recall") return [];
   const question = original.source || original;
   if (questionTopic(question) === "allocation") return allocationCalculation(question);
-  const [a, b, c, d] = [...question.text.matchAll(/\d+/gu)].map((match) => Number(match[0]));
+  const [a,b] = [...question.text.matchAll(/\d+/gu)].map((match) => Number(match[0]));
   const {value, unit} = question.fields[0];
   switch (question.kind) {
     case "prime": {
@@ -1425,17 +1491,15 @@ function calculationRows(original) {
       ];
     }
     case "combined": {
-      const redPerGroup = a/value;
-      const parts = c+d;
-      const each = redPerGroup/parts;
+      const {item,unit,person,people,recipient,ratio,parts,perGroup,each,share,totals,groups,target,pack="組"}=combinedInputs(question);
       return [
-        ...commonFactorRows(a,b),
-        ["算每組的紅球數",a + " ÷ " + value + " ＝ " + redPerGroup + " 顆"],
-        ["算甲乙合計有幾份",c + " ＋ " + d + " ＝ " + parts + " 份"],
-        ["算每份紅球數",redPerGroup + " ÷ " + parts + " ＝ " + each + " 顆"],
-        ["算每組甲分到多少",each + " × " + c + " ＝ " + each*c + " 顆"],
-        ["驗算兩人的紅球合計",each*c + " ＋ " + each*d + " ＝ " + redPerGroup + " 顆（每組）"],
-        ["答案", "最多 " + value + " 組，每組甲分到 " + each*c + " 顆紅球"]
+        ...commonFactorRows(...totals),
+        ["算每"+pack+"的"+item+"數",totals[target]+" ÷ "+groups+" ＝ "+perGroup+" "+unit],
+        ["算"+people.join("和")+"合計有幾份",ratio.join(" ＋ ")+" ＝ "+parts+" 份"],
+        ["算每份"+item+"數",perGroup+" ÷ "+parts+" ＝ "+each+" "+unit],
+        ["算"+person+"在每"+pack+"分到多少",each+" × "+ratio[recipient]+" ＝ "+share+" "+unit],
+        ["驗算兩方的"+item+"合計",ratio.map(value=>each*value).join(" ＋ ")+" ＝ "+perGroup+" "+unit],
+        ["答案","最多 "+groups+" "+pack+"，"+person+"在每"+pack+"分到 "+share+" "+unit+item]
       ];
     }
     default: return [];
@@ -1543,7 +1607,7 @@ function backupQuestions() {
       }
     }
     for (let seed=0;seed<240;seed++) {
-      const question = makeTopicQuestion(key,seed);
+      const question = makeTopicQuestion(key,seed,key==="combined");
       bank.set(question.id,question);
       if (variedTopics.has(key)) {
         const alternate = makeTopicQuestion(key,seed,false,true);
@@ -1577,6 +1641,8 @@ function restoreBaseQuestion(question,bank) {
   if (typeof question?.id !== "string" || question.id.length > 350) return null;
   const known = bank.get(question.id);
   if (known) return known;
+  const combined=question.id.match(/^combined-v2-(0|[1-9]\d{0,2})-([0-4])$/u);
+  if(combined)return makeCombinedQuestion(Number(combined[1]),Number(combined[2]));
   const allocation = question.id.match(/^(total|part|fraction|difference)-(\d)-(\d)-(\d{1,2})-([0-4])$/);
   if (!allocation) return null;
   const [kind,a,b,each,context] = [allocation[1],...allocation.slice(2).map(Number)];
@@ -2112,7 +2178,7 @@ function studyVisualPlan(original) {
     };
     return ["把比畫成格子",[["甲",cells(a)],["乙",second]],clue[question.kind]];
   }
-  const [a,b,c,d] = question.text.match(/\d+/gu)?.map(Number) || [];
+  const [a,b] = question.text.match(/\d+/gu)?.map(Number) || [];
   if (question.activity || question.kind === "imported") return null;
   switch (question.kind) {
     case "prime": return ["想一想有哪些因數",[["排法",["1 × "+a,"□ × □"]]],"試試除了 1 和 "+a+"，還有沒有其他因數？"];
@@ -2124,7 +2190,12 @@ function studyVisualPlan(original) {
       ? ["把果汁平均倒進瓶子",[["總量",[a+" 公升"]],["瓶子",Array(b).fill("□")]],"每一格代表一個瓶子，裝的量都一樣。"]
       : ["比的順序", [["前項",[String(a)]],["後項",[String(b)]]],"比值是前項除以後項。"];
     case "equivalents": return ["兩項一起改",[["前項",[String(a),"÷ □ → □"]],["後項",[String(b),"÷ □ → □"]]],"兩個除號後面的數要一樣。"];
-    case "combined": return ["先分組，再分紅球",[["先分組",[a+" 顆紅球",b+" 顆藍球"]],["再分紅球",["甲 "+c+" 份","乙 "+d+" 份"]]],"先算能分成幾組。算出一組有多少紅球後，再分給甲和乙。"];
+    case "combined": {
+      const {items,people,totals,item,unit,ratio,pack="組"}=combinedInputs(question);
+      return ["先分"+pack+"，再按比分"+item,[["先分"+pack,items.map((name,index)=>totals[index]+" "+unit+name)],
+        ["再分"+item,people.map((name,index)=>name+" "+ratio[index]+" 份")]],
+        "先找最多能分成幾"+pack+"，再算一"+pack+"裡的"+item+"要怎麼分。"];
+    }
     default: return null;
   }
 }
@@ -2323,26 +2394,22 @@ function renderReviewModel(question) {
 }
 
 function combinedReview(question, attempt) {
-  const [red,blue,a,b]=question.text.match(/\d+/gu).map(Number);
-  const groups=question.fields[0].value;
-  const redEach=red/groups;
-  const parts=a+b;
-  const each=redEach/parts;
-  const answer=question.fields[1].value;
+  const data=combinedInputs(question);
+  const {groups,item,items,person,unit,totals,share,pack="組"}=data;
   const input=attempt.entries?.[0]?.value.trim();
   const chosen=/^\d+$/u.test(input) ? Number(input) : 0;
-  const canSplit=chosen>0 && chosen<groups && red%chosen===0 && blue%chosen===0;
-  const groupCorrection=attempt.results[0].correct ? "你分成 "+groups+" 組，這一步答對了。"
-    : canSplit ? "分成 "+chosen+" 組可以分完。但還可以分成 "+groups+" 組，所以最多是 "+groups+" 組。"
-    : "最多能分成 "+groups+" 組。紅球和藍球都要剛好分完。";
-  const shareCorrection=attempt.results[1].correct ? "你填的 "+answer+" 顆是對的。"
-    : "在一組裡，甲分到 "+answer+" 顆紅球。";
-  return {red,blue,a,b,groups,redEach,parts,each,answer,groupCorrection,shareCorrection};
+  const canSplit=chosen>0 && chosen<groups && totals.every(total=>total%chosen===0);
+  const groupCorrection=attempt.results[0].correct ? "你分成 "+groups+" "+pack+"，這一步答對了。"
+    : canSplit ? "分成 "+chosen+" "+pack+"可以分完，最多能分成 "+groups+" "+pack+"。"
+    : "最多能分成 "+groups+" "+pack+"。"+items.join("和")+"都要剛好分完。";
+  const shareCorrection=attempt.results[1].correct ? "你填的 "+share+" "+unit+"是對的。"
+    : "在一"+pack+"裡，"+person+"分到 "+share+" "+unit+item+"。";
+  return {...data,pack,groupCorrection,shareCorrection};
 }
 
 function renderCombinedLesson(target, question, attempt, index) {
   const data=combinedReview(question,attempt);
-  const {red,blue,a,b,groups,redEach,parts,each,answer}=data;
+  const {items,people,totals,ratio,item,unit,pack,groups,perGroup,parts,each,person,recipient}=data;
   const result=attempt.results[index];
   target.append(build("p", index===0 ? data.groupCorrection : data.shareCorrection,
     "review-correction"+(result.correct?" is-correct":"")));
@@ -2350,27 +2417,29 @@ function renderCombinedLesson(target, question, attempt, index) {
     const tray=build("div","","review-groups");
     for(let i=0;i<groups;i++){
       const group=build("div","","review-group");
-      group.append(build("strong","第 "+(i+1)+" 組"),build("span","紅球 "+redEach+" 顆"),build("span","藍球 "+(blue/groups)+" 顆"));
+      group.append(build("strong","第 "+(i+1)+" "+pack),...items.map((name,index)=>build("span",name+" "+totals[index]/groups+" "+unit)));
       tray.append(group);
     }
-    target.append(tray,build("p",red+" ÷ "+groups+" ＝ "+redEach+"（紅球）"),build("p",blue+" ÷ "+groups+" ＝ "+(blue/groups)+"（藍球）"));
+    target.append(tray,...items.map((name,index)=>build("p",totals[index]+" ÷ "+groups+" ＝ "+totals[index]/groups+"（"+name+"）")));
     const why=build("details","","review-extra");
-    why.append(build("summary","為什麼 "+groups+" 組最多？"));
-    appendCalculation(why,question,commonFactorRows(red,blue));
+    why.append(build("summary","為什麼 "+groups+" "+pack+"最多？"));
+    appendCalculation(why,question,commonFactorRows(...totals));
     target.append(why);
     return;
   }
   const share=build("div","","review-share");
   share.setAttribute("role","img");
-  share.setAttribute("aria-label","甲有 "+a+" 格，乙有 "+b+" 格，每格 "+each+" 顆紅球");
+  share.setAttribute("aria-label",people.map((name,index)=>name+"有 "+ratio[index]+" 格").join("，")+"，每格 "+each+" "+unit+item);
   for(let i=0;i<parts;i++){
-    const cell=build("span",(i<a?"甲 ":"乙 ")+each+" 顆",i<a?"":"is-b");
+    const side=Number(i>=ratio[0]);
+    const cell=build("span",people[side]+" "+each+" "+unit,side?"is-b":"");
     cell.setAttribute("aria-hidden","true");
     share.append(cell);
   }
-  target.append(build("p","只看一組的 "+redEach+" 顆紅球。甲有 "+a+" 份，乙有 "+b+" 份。"),share,
-    build("p",a+" ＋ "+b+" ＝ "+parts+" 份"),build("p",redEach+" ÷ "+parts+" ＝ "+each+" 顆，每格一樣多。"),
-    build("p",each+" × "+a+" ＝ "+answer+" 顆，這是甲分到的。"));
+  target.append(build("p","只看一"+pack+"裡的 "+perGroup+" "+unit+item+"。"+
+    people.map((name,index)=>name+"有 "+ratio[index]+" 份").join("，")+"。"),share,
+    build("p",ratio.join(" ＋ ")+" ＝ "+parts+" 份"),build("p",perGroup+" ÷ "+parts+" ＝ "+each+" "+unit+"，每格一樣多。"),
+    build("p",each+" × "+ratio[recipient]+" ＝ "+data.share+" "+unit+"，這是"+person+"分到的。"));
 }
 
 function openErrorReview(key, attempt, fromExam = false, resume = null) {
@@ -2392,11 +2461,11 @@ function openErrorReview(key, attempt, fromExam = false, resume = null) {
     answers.append(row);
   });
 
-  const combined = question.kind==="combined";
+  const combined = question.kind==="combined" ? combinedInputs(question) : null;
   const lesson = element("review-lesson");
   const rows = calculationRows(question);
   const chapter = chapterLabel(questionTopic(question));
-  const stepTitles = combined ? ["找最多能分成幾組","把一組的紅球分給甲和乙"] : ["先找出要算什麼", rows.length?"跟著算一次":"確認答案"];
+  const stepTitles = combined ? ["找最多能分成幾"+(combined.pack||"組"),"按比分配每"+(combined.pack||"組")+"的"+combined.item] : ["先找出要算什麼", rows.length?"跟著算一次":"確認答案"];
   const titles = element("review-title");
   const wrong = attempt.results.findIndex(result=>!result.correct);
 
@@ -2432,7 +2501,7 @@ function openErrorReview(key, attempt, fromExam = false, resume = null) {
       lesson.append(build("p",question.hints[0]),build("p",question.hints[1]));
     } else if(rows.length) appendCalculation(lesson,question,rows);
     else lesson.append(build("p",question.hints[2]),build("p",question.hints[3]));
-    const mainAction=button(index===0 ? (combined?"下一步：分紅球":"下一步：看解法") : "試一題類似的", () => index===0?showStep(1):next(true));
+    const mainAction=button(index===0 ? (combined?"下一步：分"+combined.item:"下一步：看解法") : "試一題類似的", () => index===0?showStep(1):next(true));
     mainAction.classList.add("primary");
     const secondary=index===0 ? [back] : [button("上一步",()=>showStep(0)),button("再做原題",()=>next(false)),back];
     element("review-actions").replaceChildren(mainAction,...secondary);
