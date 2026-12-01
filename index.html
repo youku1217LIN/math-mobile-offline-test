@@ -4519,6 +4519,7 @@ scopeForm.addEventListener("submit",event=>{
   }
   scopeDialog.close();
   renderFamilyReport(getErrors());
+  if(learningMode==="read"&&accountState.user?.family&&navigator.onLine)syncExamScope().catch(showIdentityError);
   queueAccountSync();
 });
 
@@ -4765,7 +4766,7 @@ async function loadWorkspace(forceAccount=false){
   updateRecords();
   initializeExam();
   let prior="";try{prior=sessionStorage.getItem("math-lab-account-open");sessionStorage.removeItem("math-lab-account-open");}catch{}
-  if(forceAccount || prior || user?.role==="parent"&&!user.family || user?.role==="teacher"&&learningMode==="read" || accountState.setup){
+  if(forceAccount || prior || user?.role==="parent"&&!user.family || user?.role==="teacher"&&learningMode==="read" || !user&&accountState.setup){
     showTab("account");
     await renderAccount();
   }
