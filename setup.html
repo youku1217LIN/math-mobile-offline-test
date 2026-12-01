@@ -375,7 +375,7 @@ select{appearance:none;padding-inline-end:30px;background-image:linear-gradient(
 <body>
 <header><div class="shell top">
   <div class="brand"><span class="mark" aria-hidden="true">÷</span>數學冒險研究所</div>
-  <span class="build">手機離線測試版</span>
+  <span class="build">手機離線版</span>
   <button type="button" class="btn menu-toggle" id="learning-menu-toggle" aria-expanded="false" aria-controls="learning-nav" hidden><span class="menu-icon" aria-hidden="true">☰</span>功能選單</button>
 </div></header>
 <main class="shell">
@@ -402,6 +402,15 @@ select{appearance:none;padding-inline-end:30px;background-image:linear-gradient(
     <p class="small">先用手機瀏覽器加入主畫面，從圖示開啟後再準備離線。考試範圍和作答紀錄存在這台手機。</p>
     <button id="mobile-offline-prepare" type="button" class="btn">準備離線複習</button>
     <p id="mobile-offline-status" class="small" role="status"></p>
+  </section><section class="card" style="margin-top:12px" aria-labelledby="mobile-sync-title">
+    <h2 id="mobile-sync-title" class="section-heading">雲端同步</h2>
+    <form id="mobile-sync-form">
+      <label for="mobile-sync-link">媽媽使用的完整家庭網址</label>
+      <input id="mobile-sync-link" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      <div class="actions"><button class="btn" type="submit">連結家庭版</button></div>
+    </form>
+    <button class="btn" id="mobile-sync-now" type="button" hidden>立即同步</button>
+    <p id="mobile-sync-status" class="small" role="status"></p>
   </section><form class="card" id="family-link-form" hidden>
     <label for="family-link-input">完整家庭網址</label>
     <input id="family-link-input" type="password" required autocomplete="off" spellcheck="false" placeholder="貼上收到的家庭網址">
@@ -3924,6 +3933,7 @@ async function refreshSharedBank(requireStorage=false){
 }
 
 function queueAccountSync(){
+  queueMobileSync();
   if(accountState.user?.role!=="student"||!state.ready||!navigator.onLine)return;
   if(accountState.syncing){accountState.dirty=true;return;}
   clearTimeout(accountState.timer);
@@ -4714,5 +4724,138 @@ offlineButton.addEventListener("click",async()=>{
 serviceWorker?.addEventListener("controllerchange",()=>{if(serviceWorker.controller)offlineReady();});
 window.addEventListener("offline",()=>{if(serviceWorker?.controller)offlineReady();});
 window.addEventListener("online",()=>{if(serviceWorker?.controller)offlineReady();});
+
+const mobileSyncKey = "mathlab.mobile.cloud-sync.v1";
+const mobileSyncForm = element("mobile-sync-form");
+const mobileSyncInput = element("mobile-sync-link");
+const mobileSyncButton = element("mobile-sync-now");
+let mobileSyncBinding;
+let mobileSyncReceipts = new Set();
+let mobileSyncTimer;
+let mobileSyncBusy = false;
+let mobileSyncError = "";
+
+function mobileFamilyLink(value) {
+  const match = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec#family=([a-f0-9]{64})$/.exec(value);
+  if (!match) throw Error("請貼上媽媽使用的完整家庭網址，包含網址最後的家庭代碼。");
+  return {link:match[0],endpoint:match[0].split("#")[0],token:match[1]};
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem(mobileSyncKey));
+  if (saved && typeof saved.profileId === "string") {
+    mobileSyncBinding = {...mobileFamilyLink(saved.link),profileId:saved.profileId};
+    mobileSyncReceipts = new Set(Array.isArray(saved.acknowledged) ? saved.acknowledged : []);
+  }
+} catch {}
+
+async function mobileFamilyRequest(binding,route,data=null) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(),15000);
+  try {
+    const response = await fetch(binding.endpoint,{
+      method:"POST",headers:{"Content-Type":"text/plain;charset=UTF-8"},
+      body:JSON.stringify({route,data,token:binding.token}),credentials:"omit",
+      cache:"no-store",referrerPolicy:"no-referrer",signal:controller.signal
+    });
+    if (!response.ok) throw Error();
+    return await response.json();
+  } catch {
+    throw Error("暫時連不上家庭版。作答保留在這台裝置。");
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function saveMobileSyncReceipts(binding,receipts) {
+  localStorage.setItem(mobileSyncKey,JSON.stringify({link:binding.link,profileId:binding.profileId,acknowledged:[...receipts]}));
+}
+
+function renderMobileSync() {
+  mobileSyncForm.hidden = Boolean(mobileSyncBinding);
+  mobileSyncButton.hidden = !mobileSyncBinding;
+  mobileSyncButton.disabled = mobileSyncBusy || !navigator.onLine || !state.ready;
+  const pending = state.records.filter(record => !mobileSyncReceipts.has(record.id)).length;
+  const status = mobileSyncError || (!mobileSyncBinding ? "連結後，這台裝置已批改的作答會同步到家庭版。" :
+    mobileSyncBusy ? "正在同步作答…" : !navigator.onLine ? `目前離線。${pending} 筆作答等待同步。` :
+    pending ? `${pending} 筆作答等待同步。` : "作答已同步。媽媽可以在家庭版的學習分析查看。");
+  element("mobile-sync-status").textContent = status;
+  element("family-sync-status").textContent = status;
+  if (mobileSyncBinding && state.displayedAttempt) {
+    const answerStatus = element("answer-sync-status");
+    answerStatus.hidden = false;
+    answerStatus.textContent = mobileSyncReceipts.has(state.displayedAttempt) ? "這筆作答已同步。" : "這筆作答等待同步。";
+  }
+}
+
+function queueMobileSync() {
+  renderMobileSync();
+  if (!mobileSyncBinding || !state.ready || mobileSyncBusy || !navigator.onLine ||
+      state.records.every(record => mobileSyncReceipts.has(record.id))) return;
+  clearTimeout(mobileSyncTimer);
+  mobileSyncTimer = setTimeout(syncMobileLearning,600);
+}
+
+async function syncMobileLearning() {
+  if (!mobileSyncBinding || !state.ready || mobileSyncBusy || !navigator.onLine) return;
+  clearTimeout(mobileSyncTimer);
+  mobileSyncBusy = true;
+  mobileSyncError = "";
+  renderMobileSync();
+  try {
+    const waiting = state.records.filter(record => !mobileSyncReceipts.has(record.id));
+    for (let offset = 0; offset < waiting.length; offset += 40) {
+      const records = waiting.slice(offset,offset+40);
+      const result = await mobileFamilyRequest(mobileSyncBinding,"/api/progress",{profileId:mobileSyncBinding.profileId,records});
+      if (!result.ok) throw Error(result.error || "家庭版暫時無法接收作答。");
+      if (!Array.isArray(result.ids) || records.some(record => !result.ids.includes(record.id))) {
+        throw Error("家庭版尚未確認收到作答，稍後會重試。");
+      }
+      records.forEach(record => mobileSyncReceipts.add(record.id));
+      saveMobileSyncReceipts(mobileSyncBinding,mobileSyncReceipts);
+    }
+  } catch (error) {
+    mobileSyncError = "尚未完成同步。" + error.message;
+  } finally {
+    mobileSyncBusy = false;
+    renderMobileSync();
+    if (!mobileSyncError) queueMobileSync();
+  }
+}
+
+mobileSyncForm.addEventListener("submit",async event => {
+  event.preventDefault();
+  if (mobileSyncBusy || mobileSyncBinding) return;
+  const submit = event.currentTarget.querySelector("button");
+  submit.disabled = true;
+  mobileSyncBusy = true;
+  mobileSyncError = "";
+  renderMobileSync();
+  try {
+    if (!navigator.onLine) throw Error("請先連上 Wi‑Fi，再連結家庭版。");
+    const binding = mobileFamilyLink(mobileSyncInput.value.trim());
+    const session = await mobileFamilyRequest(binding,"/api/session");
+    if (!session.ok || !session.account?.family || session.account.role !== "student" || typeof session.account.id !== "string") {
+      throw Error("無法確認家庭網址，請確認貼的是媽媽使用的完整網址。");
+    }
+    binding.profileId = session.account.id;
+    saveMobileSyncReceipts(binding,mobileSyncReceipts);
+    mobileSyncBinding = binding;
+    mobileSyncInput.value = "";
+  } catch (error) {
+    mobileSyncError = error.message;
+  } finally {
+    submit.disabled = false;
+    mobileSyncBusy = false;
+    queueMobileSync();
+  }
+});
+mobileSyncButton.addEventListener("click",syncMobileLearning);
+window.addEventListener("online",queueMobileSync);
+window.addEventListener("offline",renderMobileSync);
+window.addEventListener("focus",queueMobileSync);
+document.addEventListener("visibilitychange",() => { if (!document.hidden) queueMobileSync(); });
+setInterval(() => { if (!document.hidden) queueMobileSync(); },30000);
+queueMobileSync();
 </script></body>
 </html>
