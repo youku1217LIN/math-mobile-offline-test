@@ -1,10 +1,14 @@
 
-const release="math-lab-offline-d83dc9aede597098";
+const release="math-lab-offline-36f05743a3cc47ef";
 const home=new URL("./",self.registration.scope);
 const resources=["./","./manifest.webmanifest","./icon-192.png","./icon-512.png"]
   .map(asset=>new URL(asset,home).href);
 self.addEventListener("install",event=>{
-  event.waitUntil(caches.open(release).then(cache=>cache.addAll(resources)).then(()=>self.skipWaiting()));
+  event.waitUntil((async()=>{
+    const cache=await caches.open(release);
+    await cache.add(new Request(home.href,{cache:"reload"}));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener("activate",event=>{
   event.waitUntil((async()=>{

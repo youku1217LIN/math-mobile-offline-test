@@ -4588,29 +4588,62 @@ openLearning().catch((error)=>{element("family-status").textContent=error.messag
 <script>
 const offlineStatus=document.getElementById("mobile-offline-status");
 const offlineButton=document.getElementById("mobile-offline-prepare");
+const serviceWorker=navigator.serviceWorker;
 function offlineReady(){
   offlineStatus.textContent=navigator.onLine ? "離線準備完成。可以關掉網路，關閉 App 後重新開啟測試。" :
     "目前離線。可以選考試範圍、做題、批改和看題解。";
   offlineButton.disabled=true;
 }
-if(navigator.serviceWorker?.controller)offlineReady();
+function waitForOfflineControl(){
+  if(serviceWorker.controller)return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{
+      serviceWorker.removeEventListener("controllerchange",adopted);
+      reject(Error("離線檔案尚未啟用，請重新開啟後再試。"));
+    },12000);
+    function adopted(){
+      if(!serviceWorker.controller)return;
+      clearTimeout(timer);
+      serviceWorker.removeEventListener("controllerchange",adopted);
+      resolve();
+    }
+    serviceWorker.addEventListener("controllerchange",adopted);
+  });
+}
+async function registerOfflineWorker(){
+  const options={scope:"./",updateViaCache:"none"};
+  try{
+    await serviceWorker.register("./offline-worker.js",options);
+  }catch(primaryError){
+    console.warn("Primary offline worker registration failed.",primaryError);
+    await serviceWorker.register("./sw.js",options);
+  }
+  await waitForOfflineControl();
+}
+if(serviceWorker?.controller)offlineReady();
 offlineButton.addEventListener("click",async()=>{
+  if(!navigator.onLine){
+    offlineStatus.textContent="首次準備需要連網。請連上 Wi-Fi，再按一次。";
+    return;
+  }
   offlineButton.disabled=true;
   offlineStatus.textContent="正在儲存離線題庫。";
   let timer;
   try{
-    if(!navigator.serviceWorker)throw Error("請用 Safari 或 Chrome 開啟這個 HTTPS 網址。");
+    if(!serviceWorker)throw Error("此瀏覽環境無法啟用離線。");
     await Promise.race([
-      navigator.serviceWorker.register("./sw.js").then(()=>navigator.serviceWorker.ready),
-      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("請確認 Wi-Fi 後再試。")),12000);})
+      registerOfflineWorker(),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("等候離線檔案逾時。")),16000);})
     ]);
     offlineReady();
   }catch(error){
-    offlineStatus.textContent="還沒準備好。"+error.message;
+    console.warn("Offline preparation failed.",error);
+    offlineStatus.textContent="還沒準備好。請用 Safari 開啟測試網址，確認連網後再按一次。";
     offlineButton.disabled=false;
   }finally{clearTimeout(timer);}
 });
-window.addEventListener("offline",()=>{if(navigator.serviceWorker?.controller)offlineReady();});
-window.addEventListener("online",()=>{if(navigator.serviceWorker?.controller)offlineReady();});
+serviceWorker?.addEventListener("controllerchange",()=>{if(serviceWorker.controller)offlineReady();});
+window.addEventListener("offline",()=>{if(serviceWorker?.controller)offlineReady();});
+window.addEventListener("online",()=>{if(serviceWorker?.controller)offlineReady();});
 </script></body>
 </html>
